@@ -177,7 +177,7 @@ function preloadMic() {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => { if (mic && i === Math.round(micCur)) renderMicFrame(i); };
-    img.src = `frames/mic-${String(i).padStart(2, '0')}.webp?v=14`;
+    img.src = `frames/mic-${String(i).padStart(2, '0')}.webp?v=15`;
     micImgs[i] = img;
   };
   // Load first & last frame immediately, then interleaved passes for instant scrubbing
@@ -195,7 +195,7 @@ const MIC_STATUS = ['MIC MUTED', 'PUSH TO TALK', 'MIC LIVE'];
 function micHtml() {
   return `<section class="mics" id="mic" aria-label="Voice comms animation">
     <div class="mstage">
-      <div class="mvis"><canvas id="micCv" width="1024" height="576" aria-label="Esports headset microphone lowering into active position"></canvas></div>
+      <div class="mvis" id="micVis"><canvas id="micCv" width="1024" height="576" aria-label="Esports headset microphone lowering into active position"></canvas></div>
       <div class="mcopy">
         <span class="mpill" id="micPill" data-s="0"><i></i><span id="micStat">MIC MUTED</span></span>
         <div class="mtext">${MIC_STEPS.map((s, i) => `<p class="mcp" data-ms="${i}"><b>${s[0]}</b><span>${s[1]}</span><small>${s[2]}</small></p>`).join('')}</div>
@@ -225,7 +225,7 @@ function initMic() {
   mic = document.getElementById('mic');
   const cv = document.getElementById('micCv');
   Object.assign(mic, {
-    cv, ctx: cv.getContext('2d'),
+    cv, ctx: cv.getContext('2d'), vis: document.getElementById('micVis'),
     pill: document.getElementById('micPill'), stat: document.getElementById('micStat'),
     caps: [...mic.querySelectorAll('.mcp')], act: document.getElementById('micAct'),
     prog: document.getElementById('micProg')
@@ -252,6 +252,7 @@ function drawMic() {
     mic.stat.textContent = MIC_STATUS[s];
     mic.caps.forEach((el, i) => el.classList.toggle('on', i === s));
     mic.act.classList.toggle('on', s === 2);
+    mic.vis.classList.toggle('live', s === 2);
   }
 }
 

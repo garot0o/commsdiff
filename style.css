@@ -112,8 +112,11 @@ html.calm .sweep{display:none}
 /* scroll-scrubbed headset video showcase */
 .mics{position:relative;height:280vh;border-top:1px solid var(--line)}
 .mstage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:grid;grid-template-columns:minmax(0,6.6fr) minmax(280px,5.4fr);align-items:center;gap:clamp(20px,3.6vw,56px);padding:0 var(--pad)}
-.mvis{position:relative;display:grid;place-items:center;min-width:0}
-.mvis canvas{display:block;width:100%;max-width:960px;aspect-ratio:16/9;height:auto;border-radius:14px;-webkit-mask-image:radial-gradient(ellipse 54% 64% at 50% 48%,#000 66%,transparent 100%);mask-image:radial-gradient(ellipse 54% 64% at 50% 48%,#000 66%,transparent 100%)}
+.mvis{position:relative;display:grid;place-items:center;min-width:0;isolation:isolate}
+.mvis::before{content:"";position:absolute;left:50%;top:50%;width:140%;height:140%;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;background:radial-gradient(ellipse 48% 46% at 50% 50%,rgba(110,164,191,.16) 0%,rgba(110,164,191,.06) 40%,rgba(17,19,23,0) 74%);transition:opacity .7s var(--glide),transform .9s var(--glide)}
+.mvis::after{content:"";position:absolute;left:50%;top:54%;width:130%;height:130%;transform:translate(-50%,-50%) scale(.92);z-index:-1;pointer-events:none;opacity:0;background:radial-gradient(ellipse 46% 44% at 52% 54%,rgba(122,184,158,.18) 0%,rgba(122,184,158,.06) 38%,rgba(17,19,23,0) 72%);transition:opacity .8s var(--glide),transform 1s var(--glide)}
+.mvis.live::after{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.mvis canvas{display:block;width:100%;max-width:960px;aspect-ratio:16/9;height:auto;mix-blend-mode:lighten;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 18%,#000 84%,transparent 100%),linear-gradient(to right,transparent 0%,#000 14%,#000 86%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent 0%,#000 18%,#000 84%,transparent 100%),linear-gradient(to right,transparent 0%,#000 14%,#000 86%,transparent 100%);mask-composite:intersect}
 .mcopy{display:flex;flex-direction:column;align-items:flex-start;gap:18px;max-width:30em}
 .mpill{display:inline-flex;align-items:center;gap:9px;padding:6px 13px;border-radius:999px;background:var(--surface);border:1px solid var(--line-2);font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);transition:border-color .35s,color .35s,background-color .35s}
 .mpill i{width:8px;height:8px;border-radius:50%;background:var(--muted);transition:background-color .35s,box-shadow .35s}
@@ -122,8 +125,8 @@ html.calm .sweep{display:none}
 .mpill[data-s="2"]{color:var(--phosphor);border-color:rgba(122,184,158,.5);background:rgba(122,184,158,.08)}
 .mpill[data-s="2"] i{background:var(--phosphor);box-shadow:0 0 0 4px rgba(122,184,158,.2);animation:micpulse 1.8s ease-out infinite}
 @keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(122,184,158,.45)}100%{box-shadow:0 0 0 9px rgba(122,184,158,0)}}
-.mtext{position:relative;width:100%;min-height:215px}
-.mcp{position:absolute;inset:0;margin:0;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .45s var(--glide),transform .55s var(--glide)}
+.mtext{display:grid;width:100%}
+.mcp{grid-area:1/1;margin:0;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .45s var(--glide),transform .55s var(--glide)}
 .mcp.on{opacity:1;transform:none;pointer-events:auto}
 .mcp b{display:block;font:400 clamp(38px,4.4vw,70px)/1.03 Anton,sans-serif;color:var(--text)}
 .mcp span{display:block;margin-top:12px;font-size:clamp(16px,1.35vw,20px);line-height:1.4;color:var(--text);font-weight:600}
@@ -385,9 +388,7 @@ html.calm [data-r],html.calm .ltr{opacity:1;transform:none}
   html.calm .bcap{min-height:0}
   .mics{height:210vh}
   .mstage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:20px;padding:0 16px}
-  .mtext{min-height:175px}
   .mcp b{font-size:clamp(34px,9.5vw,54px)}
-  html.calm .mtext{min-height:0}
   .menu{display:flex;flex-direction:column;min-height:0;gap:18px}
   .mhead h1{font-size:clamp(58px,20.5vw,150px);white-space:normal}
   .scene{min-height:0;display:flex;flex-wrap:wrap;gap:15px 10px;align-items:flex-start;order:1;padding:6px 2px}
