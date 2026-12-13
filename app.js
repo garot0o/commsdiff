@@ -44,7 +44,7 @@ function frame(t) {
   const h = document.documentElement.scrollHeight - innerHeight, y = scrollY;
   bar.style.transform = `scaleX(${h > 0 ? Math.min(1, y / h) : 0})`;
   toTop.classList.toggle('on', y > innerHeight * .6);
-  drawBriefing();
+  drawBriefing(); drawMic();
   requestAnimationFrame(frame);
 }
 function scrollTo2(el) { lenis ? lenis.scrollTo(el, cfg.anim ? {offset: -14, duration: 1.25} : {offset: -14, immediate: true, force: true}) : el.scrollIntoView(); }
@@ -166,6 +166,95 @@ function drawBriefing() {
   brief.btn.classList.toggle('on', p >= .9);
 }
 
+/* scroll-scrubbed headset video: 72 preloaded WebP frames rendered to canvas at 60 fps */
+const MIC_N = 72;
+const micImgs = new Array(MIC_N);
+let micPreloaded = false;
+function preloadMic() {
+  if (micPreloaded) return; micPreloaded = true;
+  const loadIdx = i => {
+    if (micImgs[i]) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { if (mic && i === Math.round(micCur)) renderMicFrame(i); };
+    img.src = `frames/mic-${String(i).padStart(2, '0')}.webp?v=14`;
+    micImgs[i] = img;
+  };
+  // Load first & last frame immediately, then interleaved passes for instant scrubbing
+  loadIdx(0); loadIdx(MIC_N - 1);
+  [4, 2, 1].forEach((step, pass) => {
+    setTimeout(() => { for (let i = 0; i < MIC_N; i += step) loadIdx(i); }, pass * 140);
+  });
+}
+const MIC_STEPS = [
+  ['Most players stay muted', 'Not because they can\'t play — because they hesitate in English.', 'Не потому что не умеют играть, а потому что боятся ошибиться на английском.'],
+  ['Four words. Two seconds.', 'Top teams don\'t use textbook grammar — just short, factual calls.', 'Сильные команды не строят длинные фразы — только короткие коллы по делу.'],
+  ['Unmute. Give the call.', 'Press play to hear how clean a real call sounds, then build your own below.', 'Нажмите, чтобы послушать, как звучит реальный колл, а ниже соберите свой.']
+];
+const MIC_STATUS = ['MIC MUTED', 'PUSH TO TALK', 'MIC LIVE'];
+function micHtml() {
+  return `<section class="mics" id="mic" aria-label="Voice comms animation">
+    <div class="mstage">
+      <div class="mvis"><canvas id="micCv" width="1024" height="576" aria-label="Esports headset microphone lowering into active position"></canvas></div>
+      <div class="mcopy">
+        <span class="mpill" id="micPill" data-s="0"><i></i><span id="micStat">MIC MUTED</span></span>
+        <div class="mtext">${MIC_STEPS.map((s, i) => `<p class="mcp" data-ms="${i}"><b>${s[0]}</b><span>${s[1]}</span><small>${s[2]}</small></p>`).join('')}</div>
+        <div class="mact" id="micAct">${sticker('Last palace, low')}<button class="plain" id="micBuild">Build a call <span>Собрать колл</span></button></div>
+        <div class="mprog" aria-hidden="true"><i id="micProg"></i></div>
+      </div>
+    </div>
+  </section>`;
+}
+let mic = null, micCur = 0, micDrawn = -1, micStateLast = -1;
+function renderMicFrame(idx) {
+  if (!mic || !mic.ctx) return;
+  let img = micImgs[idx];
+  if (!img || !img.complete || !img.naturalWidth) {
+    // Fall back to nearest already-loaded frame while streaming
+    for (let d = 1; d < MIC_N; d++) {
+      const a = micImgs[idx - d], b = micImgs[idx + d];
+      if (a && a.complete && a.naturalWidth) { img = a; break; }
+      if (b && b.complete && b.naturalWidth) { img = b; break; }
+    }
+  }
+  if (!img || !img.complete || !img.naturalWidth) return;
+  mic.ctx.drawImage(img, 0, 0, mic.cv.width, mic.cv.height);
+  micDrawn = idx;
+}
+function initMic() {
+  mic = document.getElementById('mic');
+  const cv = document.getElementById('micCv');
+  Object.assign(mic, {
+    cv, ctx: cv.getContext('2d'),
+    pill: document.getElementById('micPill'), stat: document.getElementById('micStat'),
+    caps: [...mic.querySelectorAll('.mcp')], act: document.getElementById('micAct'),
+    prog: document.getElementById('micProg')
+  });
+  document.getElementById('micBuild').onclick = () => scrollTo2(document.getElementById('bld'));
+  micCur = cfg.anim ? 0 : MIC_N - 1; micDrawn = -1; micStateLast = -1;
+  preloadMic();
+  renderMicFrame(Math.round(micCur));
+}
+function drawMic() {
+  if (!mic || !mic.isConnected) return;
+  const r = mic.getBoundingClientRect(), range = r.height - innerHeight;
+  const p = !cfg.anim ? 1 : range > 0 ? Math.min(1, Math.max(0, -r.top / range)) : 1;
+  const target = p * (MIC_N - 1);
+  micCur = !cfg.anim ? target : micCur + (target - micCur) * .24;
+  if (Math.abs(target - micCur) < .05) micCur = target;
+  const idx = Math.min(MIC_N - 1, Math.max(0, Math.round(micCur)));
+  if (idx !== micDrawn) renderMicFrame(idx);
+  mic.prog.style.transform = `scaleX(${p.toFixed(4)})`;
+  const s = !cfg.anim ? 2 : p < .36 ? 0 : p < .72 ? 1 : 2;
+  if (s !== micStateLast) {
+    micStateLast = s;
+    mic.pill.dataset.s = s;
+    mic.stat.textContent = MIC_STATUS[s];
+    mic.caps.forEach((el, i) => el.classList.toggle('on', i === s));
+    mic.act.classList.toggle('on', s === 2);
+  }
+}
+
 /* home */
 function home() {
   document.title = 'Comms Diff: English callouts for competitive games';
@@ -184,9 +273,10 @@ function home() {
     <div class="scene" id="board"><p class="hint"><span class="mouse">Drag the stickers around. </span>Tap one to hear it.<span class="ru"><span class="mouse">Двигайте наклейки мышкой. </span>Нажмите, чтобы услышать и увидеть перевод.</span></p></div>
     <aside class="pcard" aria-label="Site statistics"><p class="pname">Player card<span>Карточка игрока</span></p><dl>
       <div><dt>games<small>игр</small></dt><dd>${st.games}</dd></div><div><dt>maps<small>карт</small></dt><dd>${st.maps}</dd></div><div><dt>voiced phrases<small>фраз с озвучкой</small></dt><dd>${st.phrasesLabel}</dd></div><div><dt>quiz questions<small>вопросов в квизах</small></dt><dd>${st.quizzes}</dd></div></dl></aside>
-    <a class="ver" href="#/about">v2.1 · patch notes</a>
+    <a class="ver" href="#/about">v2.2 · patch notes</a>
   </section>
   ${briefingHtml()}
+  ${micHtml()}
   <div class="mq" aria-hidden="true"><div>${tick}${tick}</div></div>
   <section class="band" id="slowS"><p class="slowcap" data-r>You have about one second before the moment is gone. School English needs more than that.<span class="ru">У вас есть примерно секунда, потом момент упущен. Школьному английскому нужно больше.</span></p>
     <p class="slow" id="slow">${line.split(' ').map(w => `<span>${w}</span>`).join(' ')}</p>
@@ -195,7 +285,7 @@ function home() {
   <section class="band" style="padding-top:0"><div class="panel" id="bld" data-r></div></section>`;
   heroStickers(); builder('cs2', document.getElementById('bld'));
   document.getElementById('toBuild').onclick = () => scrollTo2(document.getElementById('bld'));
-  initBriefing();
+  initBriefing(); initMic();
   const words = [...document.querySelectorAll('#slow span')];
   new IntersectionObserver((en, o) => { if (!en[0].isIntersecting) return; o.disconnect();
     words.forEach((w, i) => setTimeout(() => w.classList.add('gone'), 500 + i * 140));
@@ -340,7 +430,7 @@ function about() {
   block('The rule', 'Правило', para('Every game has its own language, so don\'t mix them. Nobody says "cracked" in CS2.', 'У каждой игры свой язык, поэтому не смешивайте их. В CS2 никто не говорит «cracked».')) +
   block('What\'s inside', 'Что внутри', `<ul class="plist">${item(`${st.games} games`, 'игр')}${item(`${st.maps} maps`, 'карт')}${item(`${st.phrasesLabel} voiced phrases`, 'фраз с озвучкой')}${item(`${st.quizzes} quiz questions`, 'вопросов в квизах')}${item('A call builder', 'конструктор коллов')}${item('A compass drill for Apex', 'тренажёр компаса для Apex')}</ul>`) +
   block('Credits', 'Титры', `<ul class="plist one">${item('Made by Danil Navoytsev', 'Автор: Данил Навойцев')}${item('Voices are generated by a neural speech model', 'Голоса созданы нейросетью')}${item('Maps: <a href="https://totalcsgo.com/callouts" rel="noopener">totalcsgo.com</a> and the <a href="https://blog.exitlag.com/valorant-callouts" rel="noopener">ExitLag Blog</a>', 'Карты: totalcsgo.com и ExitLag Blog')}${item('Game names belong to their owners', 'Названия игр принадлежат их владельцам')}</ul>`) +
-  block('Version history', 'История версий', `<dl class="vers"><div><dt>v2.1</dt><dd>Calmer matte graphite palette, realistic tactical briefing map, removed distracting cursor/particle effects, and added research data.<span class="ru">Спокойная матовая графитовая палитра, реалистичная тактическая брифинг-карта, убраны лишние эффекты курсора и частиц, добавлен блок исследований.</span></dd></div><div><dt>v2.0</dt><dd>Main menu, folding briefing map, settings and patch notes.<span class="ru">Главное меню, раскладывающаяся брифинг-карта, настройки и patch notes.</span></dd></div><div><dt>v1.0</dt><dd>First version: phrases, maps, voice and quizzes.<span class="ru">Первая версия: фразы, карты, озвучка и квизы.</span></dd></div></dl>`);
+  block('Version history', 'История версий', `<dl class="vers"><div><dt>v2.2</dt><dd>Added interactive scroll-driven 3D headset animation alongside the realistic tactical briefing map.<span class="ru">Добавлена интерактивная скролл-анимация киберспортивной гарнитуры в дополнение к реалистичной тактической карте.</span></dd></div><div><dt>v2.1</dt><dd>Calmer matte graphite palette, realistic tactical briefing map, removed distracting cursor/particle effects, and added research data.<span class="ru">Спокойная матовая графитовая палитра, реалистичная тактическая брифинг-карта, убраны лишние эффекты курсора и частиц, добавлен блок исследований.</span></dd></div><div><dt>v2.0</dt><dd>Main menu, folding briefing map, settings and patch notes.<span class="ru">Главное меню, раскладывающаяся брифинг-карта, настройки и patch notes.</span></dd></div><div><dt>v1.0</dt><dd>First version: phrases, maps, voice and quizzes.<span class="ru">Первая версия: фразы, карты, озвучка и квизы.</span></dd></div></dl>`);
 }
 
 /* basics */
